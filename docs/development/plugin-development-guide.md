@@ -41,6 +41,10 @@ A useful warning sign is:
 Compatibility code is sometimes necessary, especially across Geeklog 2.2.2+, but it should be narrow, documented, testable, and removable when the compatibility boundary disappears.
 
 
+## Plugin independence
+
+Apply the binding [plugin independence and bootstrap safety policy](../policy/geeklog-runtime-support-policy.md#plugin-independence-and-bootstrap-safety-december-2026). In particular, keep locale strings entirely plugin-owned and use public Core APIs for shared security and lifecycle services. Test load from function scope with and without Core translations; optional plugin integrations must fail safely.
+
 ## Current compatibility baseline
 
 Unless a plugin repository explicitly defines another policy, the current modernization target is:
@@ -303,7 +307,7 @@ Where practical, initialization and migration helpers should be idempotent:
 
 ## Autoinstall scope: declare plugin globals explicitly
 
-Geeklog 2.1.1 may load plugin files such as `functions.inc` and `install_defaults.php` from inside the core autoinstall function `plugin_do_autoinstall()`.
+Geeklog's installer and enable/upgrade paths may load plugin files such as `functions.inc` and `install_defaults.php` from inside the core autoinstall function `plugin_do_autoinstall()`.
 
 In PHP, a file included from inside a function inherits that function scope. Plugin variables that normally appear to be global when loaded during standard bootstrap are therefore **not automatically available as globals during autoinstall**.
 
