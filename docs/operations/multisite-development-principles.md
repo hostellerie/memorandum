@@ -181,3 +181,32 @@ For releases that change persistent plugin state, also test a staggered-upgrade 
 ## Guiding principle
 
 > Multisite safety should emerge from normal site-scoped plugin design, not from special-case fixes added after a plugin is complete.
+
+## CLI bootstrap on PHP 8.x (2026-12-30)
+
+Geeklog 2.2.2 accesses HTTP_USER_AGENT in system/classes/device.class.php (line 104) and REQUEST_URI in system/classes/url.class.php (line 355) without checking whether they exist. CLI scripts do not necessarily populate these keys. PHP 8 promotes undefined array key notices to warnings; Geeklog may abort bootstrap. A legacy CUSTOM_handleError requiring a fifth argument also fails under PHP 8, since Core passes only four arguments. Make the fifth argument optional and report blocking CLI errors to STDERR with a nonzero exit code. Do not suppress warnings.
+
+For CLI-only plugin entry points, select the intended site explicitly before requiring lib-common.php. In Hello, the domain argument sets HTTP_HOST. Supply absent request-context keys before bootstrap, without overriding existing values:
+
+```php
+$cliDefaults = array(
+    'HTTP_USER_AGENT' => 'Geeklog CLI',
+    'REQUEST_URI' => '/',
+    'REQUEST_METHOD' => 'GET',
+    'SERVER_NAME' => $_SERVER['HTTP_HOST'],
+    'SERVER_PORT' => '443',
+    'REMOTE_ADDR' => '127.0.0.1',
+    'HTTPS' => 'on',
+);
+foreach ($cliDefaults as $key => $value) {
+    if (!isset($_SERVER[$key])) {
+        $_SERVER[$key] = $value;
+    }
+}
+```
+
+These HTTPS defaults reflect the tested deployment, not a universal requirement: use the appropriate scheme and port for other installations. Never use synthetic CLI values as authentication or authorization evidence. Preserve site selection and site-scoped database mappings.
+
+Production verification: PHP 8.1.34, ecologie-pratique.org, shared Geeklog installation. Initial run exited 1 on HTTP_USER_AGENT; supplying it exposed REQUEST_URI; supplying the seven defaults as environment variables produced start/finish messages and exit 0. Delivery counts and automatic execution on both sites still require validation. Hello workaround: [commit d0e81b4](https://github.com/hostellerie/hello/commit/d0e81b4ff7f57b0ed20961ea7609d42baf4abce3). The permanent Core fix should guard absent HTTP keys rather than requiring plugins to emulate browser requests.
+
+For troubleshooting, temporarily capture stdout and stderr separately per site instead of redirecting to /dev/null; verify the PHP executable, exit status, site context and actual queue progress. A successful process exit does not by itself prove message delivery.
